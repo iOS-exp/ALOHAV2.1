@@ -8,6 +8,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # tor-android 0.4.9.x richiede compileSdk 37: usiamo una 0.4.8.x
+      TOR_ANDROID_VERSION: "0.4.8.17.2"
     steps:
       - uses: actions/checkout@v4
 
@@ -19,6 +22,12 @@ jobs:
           unzip -q "$ZIP" -d _src
           SETTINGS="$(find _src -name settings.gradle.kts | head -n1)"
           echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - name: Imposta la versione di tor-android
+        run: |
+          F="$PROJECT_DIR/app/build.gradle.kts"
+          sed -i "s#info.guardianproject:tor-android:[0-9.]*#info.guardianproject:tor-android:${TOR_ANDROID_VERSION}#" "$F"
+          grep "tor-android" "$F"
 
       - uses: actions/setup-java@v4
         with:
@@ -64,3 +73,4 @@ jobs:
           name: AlohaV2-debug-apk
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          
