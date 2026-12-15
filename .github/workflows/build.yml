@@ -35,9 +35,29 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      # Maven Central limita le richieste dai runner GitHub (errore 429):
+      # usiamo il mirror di Google come primo repository
+      - name: Mirror Maven Central
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle << 'EOG'
+          beforeSettings { settings ->
+            def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+            settings.pluginManagement.repositories { maven { url mirror } }
+            settings.dependencyResolutionManagement.repositories { maven { url mirror } }
+          }
+          EOG
+
+      # Fino a 3 tentativi, per gli errori di rete temporanei
       - name: Compila APK debug
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle assembleDebug --stacktrace
+        run: |
+          for i in 1 2 3; do
+            gradle assembleDebug --stacktrace && exit 0
+            echo "Tentativo $i fallito, riprovo tra 30 secondi"
+            sleep 30
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
