@@ -1,0 +1,46 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Estrae lo zip caricato nel repo e trova la cartella del progetto
+      - name: Estrai lo zip
+        run: |
+          ZIP="$(ls *.zip | head -n1)"
+          echo "Uso: $ZIP"
+          unzip -q "$ZIP" -d _src
+          SETTINGS="$(find _src -name settings.gradle.kts | head -n1)"
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Serve per compilare LiveGrid (npm ci && npm run build) dentro Gradle
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Nello zip manca il gradle wrapper, quindi installiamo Gradle qui
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Compila APK debug
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AlohaV2-debug-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
